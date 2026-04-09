@@ -1,0 +1,1345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reciply — Turn Your Grocery Receipt Into Tonight's Dinner</title>
+    <meta name="description" content="Reciply scans your grocery receipt and instantly generates personalized recipes from the ingredients you already bought. Available on iOS.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        /* ── Reset & Base ────────────────────────────────── */
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --bg:          #0A0A0A;
+            --bg-raised:   #111111;
+            --bg-card:     #141414;
+            --bg-card-hover: #1A1A1A;
+            --border:      #1E1E1E;
+            --border-subtle:#161616;
+            --gold:        #F5A623;
+            --gold-light:  #FFD07A;
+            --gold-dim:    #C4841A;
+            --gold-glow:   rgba(245, 166, 35, 0.08);
+            --gold-glow-md:rgba(245, 166, 35, 0.14);
+            --text:        #F0F0F0;
+            --text-secondary: #8A8A8A;
+            --text-tertiary:  #555555;
+            --green:       #34C759;
+            --radius:      14px;
+            --radius-sm:   10px;
+            --radius-lg:   20px;
+            --font:        'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        }
+
+        html { scroll-behavior: smooth; }
+
+        body {
+            font-family: var(--font);
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.6;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            overflow-x: hidden;
+        }
+
+        /* ── Utility ─────────────────────────────────────── */
+        .container {
+            max-width: 1120px;
+            margin: 0 auto;
+            padding: 0 24px;
+        }
+
+        .sr-only {
+            position: absolute; width: 1px; height: 1px;
+            padding: 0; margin: -1px; overflow: hidden;
+            clip: rect(0,0,0,0); white-space: nowrap; border: 0;
+        }
+
+        /* ── Ambient glow (top) ──────────────────────────── */
+        .ambient-glow {
+            position: fixed;
+            top: -320px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 900px;
+            height: 640px;
+            background: radial-gradient(ellipse at center, rgba(245, 166, 35, 0.06) 0%, transparent 70%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* ── Nav ─────────────────────────────────────────── */
+        nav {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 100;
+            backdrop-filter: blur(20px) saturate(180%);
+            -webkit-backdrop-filter: blur(20px) saturate(180%);
+            background: rgba(10, 10, 10, 0.72);
+            border-bottom: 1px solid var(--border-subtle);
+            transition: background 0.3s;
+        }
+
+        nav .container {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            height: 64px;
+        }
+
+        .nav-brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            text-decoration: none;
+            color: var(--text);
+        }
+
+        .nav-logo {
+            width: 34px;
+            height: 34px;
+            border-radius: 8px;
+            background: linear-gradient(135deg, var(--gold), var(--gold-dim));
+            display: grid;
+            place-items: center;
+            font-size: 18px;
+            line-height: 1;
+            box-shadow: 0 2px 8px rgba(245, 166, 35, 0.2);
+        }
+
+        .nav-wordmark {
+            font-size: 18px;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+        }
+
+        .nav-links {
+            display: flex;
+            align-items: center;
+            gap: 32px;
+            list-style: none;
+        }
+
+        .nav-links a {
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-size: 14px;
+            font-weight: 500;
+            transition: color 0.2s;
+        }
+
+        .nav-links a:hover { color: var(--text); }
+
+        .nav-cta {
+            background: var(--gold) !important;
+            color: #000 !important;
+            padding: 8px 18px;
+            border-radius: 8px;
+            font-weight: 600 !important;
+            font-size: 13px !important;
+            transition: background 0.2s, transform 0.15s !important;
+        }
+
+        .nav-cta:hover {
+            background: var(--gold-light) !important;
+            transform: translateY(-1px);
+        }
+
+        /* Mobile nav toggle */
+        .nav-toggle {
+            display: none;
+            background: none;
+            border: none;
+            cursor: pointer;
+            padding: 4px;
+        }
+
+        .nav-toggle span {
+            display: block;
+            width: 22px;
+            height: 2px;
+            background: var(--text-secondary);
+            margin: 5px 0;
+            border-radius: 2px;
+            transition: transform 0.3s, opacity 0.3s;
+        }
+
+        /* ── Hero ────────────────────────────────────────── */
+        .hero {
+            position: relative;
+            padding: 160px 0 100px;
+            text-align: center;
+            z-index: 1;
+        }
+
+        .hero-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 14px 6px 10px;
+            background: var(--gold-glow);
+            border: 1px solid rgba(245, 166, 35, 0.15);
+            border-radius: 100px;
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--gold);
+            margin-bottom: 28px;
+            animation: fadeInDown 0.6s ease-out both;
+        }
+
+        .hero-badge-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--gold);
+            animation: pulse-dot 2s infinite;
+        }
+
+        @keyframes pulse-dot {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50%      { opacity: 0.5; transform: scale(0.8); }
+        }
+
+        .hero-icon {
+            width: 88px;
+            height: 88px;
+            border-radius: 22px;
+            background: linear-gradient(145deg, var(--gold), #D4881A);
+            display: grid;
+            place-items: center;
+            font-size: 42px;
+            margin: 0 auto 36px;
+            box-shadow:
+                0 4px 24px rgba(245, 166, 35, 0.25),
+                0 0 0 1px rgba(245, 166, 35, 0.15),
+                inset 0 1px 0 rgba(255, 255, 255, 0.2);
+            animation: fadeInUp 0.7s ease-out both;
+            animation-delay: 0.1s;
+            position: relative;
+        }
+
+        .hero-icon::after {
+            content: '';
+            position: absolute;
+            inset: -4px;
+            border-radius: 26px;
+            background: transparent;
+            border: 1px solid rgba(245, 166, 35, 0.12);
+        }
+
+        h1 {
+            font-size: clamp(36px, 5.5vw, 60px);
+            font-weight: 800;
+            letter-spacing: -0.035em;
+            line-height: 1.08;
+            max-width: 720px;
+            margin: 0 auto 20px;
+            background: linear-gradient(180deg, #FFFFFF 30%, #999999 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            animation: fadeInUp 0.7s ease-out both;
+            animation-delay: 0.2s;
+        }
+
+        .hero-sub {
+            font-size: clamp(16px, 2vw, 19px);
+            color: var(--text-secondary);
+            max-width: 560px;
+            margin: 0 auto 44px;
+            line-height: 1.6;
+            animation: fadeInUp 0.7s ease-out both;
+            animation-delay: 0.35s;
+        }
+
+        .hero-actions {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 16px;
+            animation: fadeInUp 0.7s ease-out both;
+            animation-delay: 0.5s;
+        }
+
+        /* App Store badge */
+        .appstore-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            padding: 14px 28px;
+            background: #FFFFFF;
+            color: #000;
+            border-radius: var(--radius-sm);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 16px;
+            transition: transform 0.2s, box-shadow 0.2s;
+            border: none;
+            cursor: pointer;
+        }
+
+        .appstore-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 30px rgba(255, 255, 255, 0.12);
+        }
+
+        .appstore-btn svg { width: 22px; height: 22px; }
+
+        /* Email form */
+        .email-form {
+            display: flex;
+            gap: 0;
+            max-width: 420px;
+            width: 100%;
+            border-radius: var(--radius-sm);
+            overflow: hidden;
+            border: 1px solid var(--border);
+            background: var(--bg-raised);
+            transition: border-color 0.3s, box-shadow 0.3s;
+        }
+
+        .email-form:focus-within {
+            border-color: rgba(245, 166, 35, 0.4);
+            box-shadow: 0 0 0 3px var(--gold-glow);
+        }
+
+        .email-form input {
+            flex: 1;
+            padding: 14px 16px;
+            background: transparent;
+            border: none;
+            color: var(--text);
+            font-size: 14px;
+            font-family: var(--font);
+            outline: none;
+        }
+
+        .email-form input::placeholder { color: var(--text-tertiary); }
+
+        .email-form button {
+            padding: 14px 22px;
+            background: var(--gold);
+            color: #000;
+            border: none;
+            font-family: var(--font);
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+            white-space: nowrap;
+        }
+
+        .email-form button:hover { background: var(--gold-light); }
+
+        .hero-note {
+            font-size: 12px;
+            color: var(--text-tertiary);
+            margin-top: 4px;
+        }
+
+        /* ── Floating receipt mockup ─────────────────────── */
+        .hero-visual {
+            position: relative;
+            margin-top: 72px;
+            display: flex;
+            justify-content: center;
+            animation: fadeInUp 0.8s ease-out both;
+            animation-delay: 0.65s;
+        }
+
+        .receipt-mockup {
+            position: relative;
+            width: 320px;
+            background: #FAFAF7;
+            border-radius: 4px;
+            padding: 28px 24px 32px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            color: #333;
+            box-shadow: 0 30px 80px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.05);
+            transform: perspective(1000px) rotateX(4deg);
+        }
+
+        .receipt-header {
+            text-align: center;
+            margin-bottom: 16px;
+            padding-bottom: 12px;
+            border-bottom: 1px dashed #ccc;
+        }
+
+        .receipt-header strong {
+            font-size: 14px;
+            display: block;
+            margin-bottom: 2px;
+        }
+
+        .receipt-items { list-style: none; }
+
+        .receipt-items li {
+            display: flex;
+            justify-content: space-between;
+            padding: 3px 0;
+            opacity: 0;
+            animation: receiptLine 0.3s ease-out forwards;
+        }
+
+        .receipt-items li:nth-child(1) { animation-delay: 1.2s; }
+        .receipt-items li:nth-child(2) { animation-delay: 1.35s; }
+        .receipt-items li:nth-child(3) { animation-delay: 1.5s; }
+        .receipt-items li:nth-child(4) { animation-delay: 1.65s; }
+        .receipt-items li:nth-child(5) { animation-delay: 1.8s; }
+        .receipt-items li:nth-child(6) { animation-delay: 1.95s; }
+        .receipt-items li:nth-child(7) { animation-delay: 2.1s; }
+
+        @keyframes receiptLine {
+            from { opacity: 0; transform: translateY(4px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        .receipt-total {
+            margin-top: 12px;
+            padding-top: 10px;
+            border-top: 1px dashed #ccc;
+            display: flex;
+            justify-content: space-between;
+            font-weight: bold;
+            opacity: 0;
+            animation: receiptLine 0.3s ease-out forwards;
+            animation-delay: 2.3s;
+        }
+
+        /* Scan line */
+        .scan-line {
+            position: absolute;
+            left: 12px;
+            right: 12px;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--gold), transparent);
+            border-radius: 1px;
+            top: 20px;
+            opacity: 0;
+            animation: scanMove 2s ease-in-out 0.9s forwards;
+            box-shadow: 0 0 12px var(--gold), 0 0 24px rgba(245, 166, 35, 0.3);
+        }
+
+        @keyframes scanMove {
+            0%   { top: 20px;  opacity: 0; }
+            5%   { opacity: 1; }
+            85%  { opacity: 1; }
+            100% { top: calc(100% - 20px); opacity: 0; }
+        }
+
+        /* Arrow + "Recipes" card */
+        .recipe-float {
+            position: absolute;
+            right: -160px;
+            top: 50%;
+            transform: translateY(-50%);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            opacity: 0;
+            animation: floatIn 0.6s ease-out 2.5s forwards;
+        }
+
+        @keyframes floatIn {
+            from { opacity: 0; transform: translateY(-50%) translateX(-20px); }
+            to   { opacity: 1; transform: translateY(-50%) translateX(0); }
+        }
+
+        .recipe-arrow {
+            font-size: 24px;
+            color: var(--gold);
+        }
+
+        .recipe-cards-preview {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .recipe-chip {
+            padding: 8px 14px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-size: 12px;
+            font-family: var(--font);
+            color: var(--text);
+            white-space: nowrap;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .recipe-chip .emoji { font-size: 14px; }
+
+        /* ── Section shared ──────────────────────────────── */
+        section {
+            position: relative;
+            z-index: 1;
+        }
+
+        .section-label {
+            display: inline-block;
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--gold);
+            margin-bottom: 12px;
+        }
+
+        .section-title {
+            font-size: clamp(28px, 4vw, 42px);
+            font-weight: 800;
+            letter-spacing: -0.03em;
+            line-height: 1.15;
+            margin-bottom: 16px;
+        }
+
+        .section-desc {
+            color: var(--text-secondary);
+            font-size: 17px;
+            max-width: 540px;
+            line-height: 1.6;
+        }
+
+        /* Divider */
+        .divider {
+            height: 1px;
+            background: linear-gradient(90deg, transparent, var(--border), transparent);
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        /* ── Features ────────────────────────────────────── */
+        .features {
+            padding: 100px 0;
+        }
+
+        .features-header {
+            text-align: center;
+            margin-bottom: 64px;
+        }
+
+        .features-header .section-desc { margin: 0 auto; }
+
+        .features-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+        }
+
+        .feature-card {
+            position: relative;
+            padding: 36px 28px 32px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            transition: transform 0.3s, border-color 0.3s, box-shadow 0.3s;
+            overflow: hidden;
+        }
+
+        .feature-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(245,166,35,0.2), transparent);
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .feature-card:hover {
+            transform: translateY(-4px);
+            border-color: rgba(245, 166, 35, 0.2);
+            box-shadow: 0 16px 48px rgba(0,0,0,0.3), 0 0 0 1px rgba(245,166,35,0.08);
+        }
+
+        .feature-card:hover::before { opacity: 1; }
+
+        .feature-icon {
+            width: 52px;
+            height: 52px;
+            border-radius: 14px;
+            background: var(--gold-glow);
+            display: grid;
+            place-items: center;
+            font-size: 24px;
+            margin-bottom: 20px;
+            border: 1px solid rgba(245, 166, 35, 0.1);
+        }
+
+        .feature-card h3 {
+            font-size: 18px;
+            font-weight: 700;
+            margin-bottom: 10px;
+            letter-spacing: -0.01em;
+        }
+
+        .feature-card p {
+            color: var(--text-secondary);
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        /* ── How it Works (visual strip) ─────────────────── */
+        .how-it-works {
+            padding: 80px 0 100px;
+        }
+
+        .how-header {
+            text-align: center;
+            margin-bottom: 56px;
+        }
+
+        .how-header .section-desc { margin: 0 auto; }
+
+        .steps {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 24px;
+            position: relative;
+        }
+
+        .steps::before {
+            content: '';
+            position: absolute;
+            top: 40px;
+            left: calc(16.67% + 20px);
+            right: calc(16.67% + 20px);
+            height: 2px;
+            background: linear-gradient(90deg, var(--gold-dim), var(--gold), var(--gold-dim));
+            opacity: 0.25;
+        }
+
+        .step {
+            text-align: center;
+        }
+
+        .step-number {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            background: var(--gold);
+            color: #000;
+            font-weight: 700;
+            font-size: 18px;
+            display: inline-grid;
+            place-items: center;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 16px rgba(245, 166, 35, 0.3);
+            position: relative;
+            z-index: 1;
+        }
+
+        .step h3 {
+            font-size: 16px;
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+
+        .step p {
+            font-size: 14px;
+            color: var(--text-secondary);
+            max-width: 260px;
+            margin: 0 auto;
+            line-height: 1.55;
+        }
+
+        /* ── Pricing ─────────────────────────────────────── */
+        .pricing {
+            padding: 100px 0;
+        }
+
+        .pricing-header {
+            text-align: center;
+            margin-bottom: 56px;
+        }
+
+        .pricing-header .section-desc { margin: 0 auto; }
+
+        .pricing-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+            align-items: start;
+        }
+
+        .pricing-card {
+            position: relative;
+            padding: 36px 28px 32px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            transition: transform 0.3s, box-shadow 0.3s;
+        }
+
+        .pricing-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 16px 48px rgba(0,0,0,0.3);
+        }
+
+        .pricing-card.featured {
+            border-color: var(--gold);
+            background: linear-gradient(180deg, rgba(245,166,35,0.04) 0%, var(--bg-card) 50%);
+            box-shadow: 0 0 0 1px var(--gold), 0 20px 60px rgba(245,166,35,0.1);
+        }
+
+        .pricing-card.featured:hover {
+            box-shadow: 0 0 0 1px var(--gold), 0 24px 72px rgba(245,166,35,0.15);
+        }
+
+        .pricing-badge {
+            position: absolute;
+            top: -13px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 4px 16px;
+            background: var(--gold);
+            color: #000;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+            border-radius: 100px;
+            white-space: nowrap;
+        }
+
+        .pricing-tier {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+
+        .pricing-price {
+            display: flex;
+            align-items: baseline;
+            gap: 4px;
+            margin-bottom: 6px;
+        }
+
+        .pricing-price .amount {
+            font-size: 40px;
+            font-weight: 800;
+            letter-spacing: -0.03em;
+        }
+
+        .pricing-price .period {
+            font-size: 15px;
+            color: var(--text-secondary);
+        }
+
+        .pricing-note {
+            font-size: 13px;
+            color: var(--text-tertiary);
+            margin-bottom: 24px;
+        }
+
+        .pricing-features {
+            list-style: none;
+            margin-bottom: 28px;
+        }
+
+        .pricing-features li {
+            padding: 7px 0;
+            font-size: 14px;
+            color: var(--text-secondary);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .pricing-features li .check {
+            color: var(--gold);
+            font-weight: 700;
+            font-size: 15px;
+            width: 18px;
+            flex-shrink: 0;
+            text-align: center;
+        }
+
+        .pricing-btn {
+            display: block;
+            width: 100%;
+            padding: 13px;
+            border-radius: var(--radius-sm);
+            font-family: var(--font);
+            font-size: 14px;
+            font-weight: 600;
+            text-align: center;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.15s;
+            text-decoration: none;
+            border: none;
+        }
+
+        .pricing-btn-outline {
+            background: transparent;
+            border: 1px solid var(--border);
+            color: var(--text);
+        }
+
+        .pricing-btn-outline:hover {
+            background: var(--bg-card-hover);
+            border-color: var(--text-tertiary);
+        }
+
+        .pricing-btn-gold {
+            background: var(--gold);
+            color: #000;
+        }
+
+        .pricing-btn-gold:hover {
+            background: var(--gold-light);
+            transform: translateY(-1px);
+        }
+
+        .pricing-trial {
+            text-align: center;
+            font-size: 12px;
+            color: var(--text-tertiary);
+            margin-top: 12px;
+        }
+
+        /* ── CTA Banner ──────────────────────────────────── */
+        .cta-banner {
+            padding: 80px 0;
+            text-align: center;
+        }
+
+        .cta-box {
+            position: relative;
+            padding: 64px 40px;
+            border-radius: var(--radius-lg);
+            background: linear-gradient(145deg, rgba(245,166,35,0.06) 0%, rgba(245,166,35,0.02) 100%);
+            border: 1px solid rgba(245, 166, 35, 0.12);
+            overflow: hidden;
+        }
+
+        .cta-box::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 400px;
+            height: 200px;
+            background: radial-gradient(ellipse, rgba(245,166,35,0.08), transparent 70%);
+            pointer-events: none;
+        }
+
+        .cta-box h2 {
+            font-size: clamp(26px, 3.5vw, 36px);
+            font-weight: 800;
+            letter-spacing: -0.03em;
+            margin-bottom: 14px;
+            position: relative;
+        }
+
+        .cta-box p {
+            color: var(--text-secondary);
+            font-size: 17px;
+            max-width: 480px;
+            margin: 0 auto 32px;
+            position: relative;
+        }
+
+        .cta-box .appstore-btn {
+            position: relative;
+        }
+
+        /* ── Footer ──────────────────────────────────────── */
+        footer {
+            padding: 48px 0;
+            border-top: 1px solid var(--border-subtle);
+        }
+
+        .footer-inner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+
+        .footer-left {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            font-size: 13px;
+            color: var(--text-tertiary);
+        }
+
+        .footer-heart {
+            color: var(--text-secondary);
+        }
+
+        .footer-right {
+            display: flex;
+            align-items: center;
+            gap: 24px;
+            font-size: 13px;
+        }
+
+        .footer-right a {
+            color: var(--text-tertiary);
+            text-decoration: none;
+            transition: color 0.2s;
+        }
+
+        .footer-right a:hover { color: var(--text); }
+
+        /* ── Animations ──────────────────────────────────── */
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(24px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes fadeInDown {
+            from { opacity: 0; transform: translateY(-12px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Scroll-triggered reveal */
+        .reveal {
+            opacity: 0;
+            transform: translateY(30px);
+            transition: opacity 0.6s ease-out, transform 0.6s ease-out;
+        }
+
+        .reveal.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .reveal-delay-1 { transition-delay: 0.1s; }
+        .reveal-delay-2 { transition-delay: 0.2s; }
+        .reveal-delay-3 { transition-delay: 0.3s; }
+
+        /* ── Responsive ──────────────────────────────────── */
+        @media (max-width: 900px) {
+            .features-grid,
+            .pricing-grid,
+            .steps {
+                grid-template-columns: 1fr;
+                max-width: 440px;
+                margin: 0 auto;
+            }
+
+            .steps::before { display: none; }
+
+            .recipe-float { display: none; }
+
+            .receipt-mockup {
+                width: 280px;
+                padding: 24px 20px 24px;
+            }
+        }
+
+        @media (max-width: 640px) {
+            .hero { padding: 130px 0 60px; }
+
+            .nav-links { display: none; }
+            .nav-links.open {
+                display: flex;
+                flex-direction: column;
+                position: absolute;
+                top: 64px;
+                left: 0;
+                right: 0;
+                background: rgba(10, 10, 10, 0.96);
+                backdrop-filter: blur(20px);
+                padding: 24px;
+                gap: 20px;
+                border-bottom: 1px solid var(--border);
+            }
+
+            .nav-toggle { display: block; }
+
+            .email-form {
+                flex-direction: column;
+                border-radius: var(--radius-sm);
+            }
+
+            .email-form input {
+                border-bottom: 1px solid var(--border);
+            }
+
+            .email-form button {
+                padding: 14px;
+            }
+
+            .hero-visual { margin-top: 48px; }
+
+            .cta-box { padding: 48px 24px; }
+
+            .footer-inner {
+                flex-direction: column;
+                text-align: center;
+            }
+
+            .footer-left, .footer-right {
+                flex-direction: column;
+                gap: 8px;
+            }
+        }
+
+        /* Subtle grain texture */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.015'/%3E%3C/svg%3E");
+            pointer-events: none;
+            z-index: 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="ambient-glow" aria-hidden="true"></div>
+
+    <!-- ─── Nav ──────────────────────────────────────── -->
+    <nav>
+        <div class="container">
+            <a href="#" class="nav-brand">
+                <div class="nav-logo" aria-hidden="true">★</div>
+                <span class="nav-wordmark">Reciply</span>
+            </a>
+            <button class="nav-toggle" id="navToggle" aria-label="Toggle menu">
+                <span></span><span></span><span></span>
+            </button>
+            <ul class="nav-links" id="navLinks">
+                <li><a href="#features">Features</a></li>
+                <li><a href="#how-it-works">How It Works</a></li>
+                <li><a href="#pricing">Pricing</a></li>
+                <li><a href="#" class="nav-cta">Download</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <!-- ─── Hero ─────────────────────────────────────── -->
+    <section class="hero">
+        <div class="container">
+            <div class="hero-badge">
+                <span class="hero-badge-dot"></span>
+                Now available on iOS
+            </div>
+
+            <div class="hero-icon" aria-hidden="true">★</div>
+
+            <h1>Turn Your Grocery Receipt Into Tonight's Dinner</h1>
+
+            <p class="hero-sub">
+                Reciply scans your receipt and instantly generates personalized recipes from the ingredients you already bought.
+            </p>
+
+            <div class="hero-actions">
+                <a href="#" class="appstore-btn" id="downloadBtn">
+                    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/></svg>
+                    Download on the App Store
+                </a>
+
+                <form class="email-form" id="emailForm" onsubmit="return false;">
+                    <input type="email" placeholder="Enter your email for early access" aria-label="Email address" id="emailInput" required>
+                    <button type="submit" id="emailSubmit">Get Early Access</button>
+                </form>
+                <p class="hero-note">No spam, ever. Unsubscribe anytime.</p>
+            </div>
+
+            <!-- Receipt visual -->
+            <div class="hero-visual" aria-hidden="true">
+                <div class="receipt-mockup">
+                    <div class="scan-line"></div>
+                    <div class="receipt-header">
+                        <strong>SAFEWAY</strong>
+                        <span>04/09/2026 · 6:42 PM</span>
+                    </div>
+                    <ul class="receipt-items">
+                        <li><span>BNLS CHKN BRST</span><span>$8.49</span></li>
+                        <li><span>JASMINE RICE 2LB</span><span>$4.29</span></li>
+                        <li><span>BROCCOLI CROWN</span><span>$2.99</span></li>
+                        <li><span>SOY SAUCE 500ML</span><span>$3.49</span></li>
+                        <li><span>GARLIC BULB 3PK</span><span>$1.99</span></li>
+                        <li><span>SESAME OIL</span><span>$4.79</span></li>
+                        <li><span>GRN ONION BUNCH</span><span>$1.29</span></li>
+                    </ul>
+                    <div class="receipt-total">
+                        <span>TOTAL</span><span>$27.33</span>
+                    </div>
+                </div>
+
+                <div class="recipe-float">
+                    <span class="recipe-arrow">→</span>
+                    <div class="recipe-cards-preview">
+                        <div class="recipe-chip"><span class="emoji">🍳</span> Chicken Stir-Fry</div>
+                        <div class="recipe-chip"><span class="emoji">🍚</span> Garlic Fried Rice</div>
+                        <div class="recipe-chip"><span class="emoji">🥦</span> Sesame Broccoli Bowl</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div class="divider"></div>
+
+    <!-- ─── Features ─────────────────────────────────── -->
+    <section class="features" id="features">
+        <div class="container">
+            <div class="features-header reveal">
+                <span class="section-label">Features</span>
+                <h2 class="section-title">Everything you need,<br>nothing you don't</h2>
+                <p class="section-desc">From receipt to recipe in seconds. Reciply handles the hard part so you can focus on cooking.</p>
+            </div>
+
+            <div class="features-grid">
+                <div class="feature-card reveal reveal-delay-1">
+                    <div class="feature-icon">📸</div>
+                    <h3>Scan Any Receipt</h3>
+                    <p>Point your camera at any grocery receipt and our AI extracts every ingredient instantly. Works with any store, any format.</p>
+                </div>
+
+                <div class="feature-card reveal reveal-delay-2">
+                    <div class="feature-icon">✨</div>
+                    <h3>AI Recipe Generation</h3>
+                    <p>Get personalized recipes based on exactly what you bought — minimizing waste and maximizing flavour.</p>
+                </div>
+
+                <div class="feature-card reveal reveal-delay-3">
+                    <div class="feature-icon">📅</div>
+                    <h3>7-Day Meal Planner</h3>
+                    <p>Plan your whole week around your groceries with one tap. Budget-friendly meals, zero food waste. <span style="color: var(--gold); font-weight: 600;">Pro</span></p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div class="divider"></div>
+
+    <!-- ─── How It Works ─────────────────────────────── -->
+    <section class="how-it-works" id="how-it-works">
+        <div class="container">
+            <div class="how-header reveal">
+                <span class="section-label">How It Works</span>
+                <h2 class="section-title">Three steps to dinner</h2>
+                <p class="section-desc">No more staring into the fridge wondering what to make.</p>
+            </div>
+
+            <div class="steps">
+                <div class="step reveal reveal-delay-1">
+                    <div class="step-number">1</div>
+                    <h3>Scan your receipt</h3>
+                    <p>Snap a photo of your grocery receipt. Our AI reads every item — even the messy abbreviated ones.</p>
+                </div>
+                <div class="step reveal reveal-delay-2">
+                    <div class="step-number">2</div>
+                    <h3>Build your pantry</h3>
+                    <p>Reciply creates a digital pantry from your purchases. Edit, add, or remove items as you like.</p>
+                </div>
+                <div class="step reveal reveal-delay-3">
+                    <div class="step-number">3</div>
+                    <h3>Cook something great</h3>
+                    <p>Get recipes tailored to what you have. Full instructions, nutritional info, and gorgeous food photos.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div class="divider"></div>
+
+    <!-- ─── Pricing ──────────────────────────────────── -->
+    <section class="pricing" id="pricing">
+        <div class="container">
+            <div class="pricing-header reveal">
+                <span class="section-label">Pricing</span>
+                <h2 class="section-title">Start free, upgrade when you're ready</h2>
+                <p class="section-desc">Everything you need to get started is free. Unlock the full kitchen with Pro.</p>
+            </div>
+
+            <div class="pricing-grid">
+                <!-- Free -->
+                <div class="pricing-card reveal reveal-delay-1">
+                    <div class="pricing-tier">Free</div>
+                    <div class="pricing-price">
+                        <span class="amount">$0</span>
+                        <span class="period">forever</span>
+                    </div>
+                    <p class="pricing-note">Get started — no credit card required</p>
+                    <ul class="pricing-features">
+                        <li><span class="check">✓</span> 1 receipt scan</li>
+                        <li><span class="check">✓</span> 5 recipes per month</li>
+                        <li><span class="check">✓</span> Manual ingredient entry</li>
+                        <li><span class="check">✓</span> Unlimited pantry tracking</li>
+                        <li><span class="check">✓</span> Dietary preferences</li>
+                    </ul>
+                    <a href="#" class="pricing-btn pricing-btn-outline">Get Started Free</a>
+                </div>
+
+                <!-- Pro Monthly -->
+                <div class="pricing-card featured reveal reveal-delay-2">
+                    <div class="pricing-badge">Most Popular</div>
+                    <div class="pricing-tier">Pro Annual</div>
+                    <div class="pricing-price">
+                        <span class="amount">$49.99</span>
+                        <span class="period">/year</span>
+                    </div>
+                    <p class="pricing-note">Save 40% — just $4.17/month</p>
+                    <ul class="pricing-features">
+                        <li><span class="check">✓</span> <strong>Unlimited</strong> receipt scans</li>
+                        <li><span class="check">✓</span> <strong>Unlimited</strong> recipes</li>
+                        <li><span class="check">✓</span> 7-day meal planner</li>
+                        <li><span class="check">✓</span> Nutritional insights</li>
+                        <li><span class="check">✓</span> Save favourite recipes</li>
+                        <li><span class="check">✓</span> Priority AI processing</li>
+                    </ul>
+                    <a href="#" class="pricing-btn pricing-btn-gold">Start 7-Day Free Trial</a>
+                    <p class="pricing-trial">7-day free trial · Cancel anytime</p>
+                </div>
+
+                <!-- Pro Annual -->
+                <div class="pricing-card reveal reveal-delay-3">
+                    <div class="pricing-tier">Pro Monthly</div>
+                    <div class="pricing-price">
+                        <span class="amount">$6.99</span>
+                        <span class="period">/month</span>
+                    </div>
+                    <p class="pricing-note">Full Pro access, billed monthly</p>
+                    <ul class="pricing-features">
+                        <li><span class="check">✓</span> <strong>Unlimited</strong> receipt scans</li>
+                        <li><span class="check">✓</span> <strong>Unlimited</strong> recipes</li>
+                        <li><span class="check">✓</span> 7-day meal planner</li>
+                        <li><span class="check">✓</span> Nutritional insights</li>
+                        <li><span class="check">✓</span> Save favourite recipes</li>
+                        <li><span class="check">✓</span> Priority AI processing</li>
+                    </ul>
+                    <a href="#" class="pricing-btn pricing-btn-outline">Start 7-Day Free Trial</a>
+                    <p class="pricing-trial">7-day free trial · Cancel anytime</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <div class="divider"></div>
+
+    <!-- ─── CTA Banner ───────────────────────────────── -->
+    <section class="cta-banner">
+        <div class="container">
+            <div class="cta-box reveal">
+                <h2>Stop wasting groceries.<br>Start cooking smarter.</h2>
+                <p>Be among the first to turn your receipts into recipe inspiration.</p>
+                <a href="#" class="appstore-btn">
+                    <svg viewBox="0 0 24 24" fill="currentColor" width="22" height="22"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.8-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/></svg>
+                    Download on the App Store
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <!-- ─── Footer ───────────────────────────────────── -->
+    <footer>
+        <div class="container">
+            <div class="footer-inner">
+                <div class="footer-left">
+                    <span>© 2026 Sparkling Studios</span>
+                </div>
+                <div class="footer-right">
+                    <a href="https://dymuukbcdtdearhlpdsa.supabase.co/functions/v1/privacy-policy">Privacy Policy</a>
+                    <a href="mailto:getreciplyai@gmail.com">getreciplyai@gmail.com</a>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // ── Mobile nav toggle ───────────────────────────
+        const toggle = document.getElementById('navToggle');
+        const links = document.getElementById('navLinks');
+        toggle.addEventListener('click', () => {
+            links.classList.toggle('open');
+            const spans = toggle.querySelectorAll('span');
+            if (links.classList.contains('open')) {
+                spans[0].style.transform = 'rotate(45deg) translate(5px, 5px)';
+                spans[1].style.opacity = '0';
+                spans[2].style.transform = 'rotate(-45deg) translate(5px, -5px)';
+            } else {
+                spans[0].style.transform = '';
+                spans[1].style.opacity = '';
+                spans[2].style.transform = '';
+            }
+        });
+
+        // Close nav on link click (mobile)
+        links.querySelectorAll('a').forEach(a => {
+            a.addEventListener('click', () => {
+                links.classList.remove('open');
+                const spans = toggle.querySelectorAll('span');
+                spans[0].style.transform = '';
+                spans[1].style.opacity = '';
+                spans[2].style.transform = '';
+            });
+        });
+
+        // ── Scroll reveal ───────────────────────────────
+        const reveals = document.querySelectorAll('.reveal');
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('visible');
+                    observer.unobserve(entry.target);
+                }
+            });
+        }, { threshold: 0.15 });
+
+        reveals.forEach(el => observer.observe(el));
+
+        // ── Email form ──────────────────────────────────
+        const form = document.getElementById('emailForm');
+        const input = document.getElementById('emailInput');
+        const submit = document.getElementById('emailSubmit');
+
+        form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const email = input.value.trim();
+            if (!email) return;
+
+            submit.textContent = '✓ You\'re in!';
+            submit.style.background = '#34C759';
+            input.value = '';
+            input.disabled = true;
+            submit.disabled = true;
+
+            setTimeout(() => {
+                submit.textContent = 'Get Early Access';
+                submit.style.background = '';
+                input.disabled = false;
+                submit.disabled = false;
+            }, 3000);
+        });
+
+        // ── Smooth scroll for nav links ─────────────────
+        document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+            anchor.addEventListener('click', function (e) {
+                const href = this.getAttribute('href');
+                if (href === '#') return;
+                e.preventDefault();
+                const target = document.querySelector(href);
+                if (target) {
+                    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            });
+        });
+    </script>
+</body>
+</html>
